@@ -1697,6 +1697,51 @@ export async function startAdminImportToolRun(body: StartAdminImportToolRequest)
   );
 }
 
+export type ManualOrgImportSeed = {
+  name: string;
+  city: string;
+  orgNr: string;
+};
+
+export type ManualOrgImportRowResult = {
+  name: string;
+  city: string;
+  orgNr: string;
+  businessId: string | null;
+  cfarNr: string | null;
+  action: "created" | "updated" | "merged" | "skipped" | "error";
+  reason: string;
+};
+
+export type ManualOrgImportSummary = {
+  dryRun: boolean;
+  scanned: number;
+  created: number;
+  updated: number;
+  merged: number;
+  skipped: number;
+  errors: number;
+  touchedBusinessIds: string[];
+  rows: ManualOrgImportRowResult[];
+  aiSkippedReason: string | null;
+};
+
+export async function importSpecificBusinesses(body: {
+  businesses?: ManualOrgImportSeed[];
+  csv?: string;
+  dryRun?: boolean;
+  skipAi?: boolean;
+}) {
+  return apiRequest<ManualOrgImportSummary>(
+    "/import/specific",
+    {
+      method: "POST",
+      body: JSON.stringify(body),
+    },
+    true,
+  );
+}
+
 export async function getAdminImportRun(runId: string) {
   return apiRequest<AdminImportRun>(
     `/import/runs/${encodeURIComponent(runId)}`,

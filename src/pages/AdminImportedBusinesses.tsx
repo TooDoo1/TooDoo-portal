@@ -44,6 +44,7 @@ import { buildDuplicateGroups, formatDuplicateWarning, getDuplicatePeers } from 
 import { useRealtime } from "@/hooks/useRealtime";
 import { CategoryBadges } from "@/components/CategoryBadges";
 import { AdminStartImportPanel } from "@/components/AdminStartImportPanel";
+import { AdminSpecificImportPanel } from "@/components/AdminSpecificImportPanel";
 import { toast } from "sonner";
 
 type ActionType = "approve" | "deny";
@@ -371,6 +372,13 @@ export default function AdminImportedBusinesses() {
       </div>
 
       <AdminStartImportPanel
+        onCompleted={() => {
+          void load();
+          refreshAdminPendingCounts();
+        }}
+      />
+
+      <AdminSpecificImportPanel
         onCompleted={() => {
           void load();
           refreshAdminPendingCounts();
