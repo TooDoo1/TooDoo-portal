@@ -1843,6 +1843,30 @@ export async function getBusinessById(id: string, withAuth = false) {
   return apiRequest<Business>(`/business/${encodeURIComponent(id)}`, { method: "GET" }, withAuth);
 }
 
+export type ManualEnrichResponse = {
+  skipped: boolean;
+  reason: string;
+  googleResult?: string;
+  aiQueued?: number;
+  business?: Business;
+};
+
+export async function enrichBusinessGoogle(businessId: string) {
+  return apiRequest<ManualEnrichResponse>(
+    `/business/${encodeURIComponent(businessId)}/enrich/google`,
+    { method: "POST" },
+    true,
+  );
+}
+
+export async function enrichBusinessAi(businessId: string) {
+  return apiRequest<ManualEnrichResponse>(
+    `/business/${encodeURIComponent(businessId)}/enrich/ai`,
+    { method: "POST" },
+    true,
+  );
+}
+
 export async function updateBusinessStatus(id: string, status: BusinessStatus) {
   return apiRequest<Business>(
     `/business/${encodeURIComponent(id)}/status`,

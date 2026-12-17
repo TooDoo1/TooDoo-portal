@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowUpDown, Check, X, Search, Filter, Eye, Download, Pencil, MapPin } from "lucide-react";
+import { ArrowUpDown, Check, X, Search, Filter, Eye, Download, Pencil, MapPin, Globe, Sparkles, Loader } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -25,10 +25,14 @@ import {
   getImportActivityAt,
   getImportActivityMs,
   getImportConfidenceScore,
+  getAiImportMetadata,
+  hasGooglePlacesEnrichment,
   hasScbBulkImport,
   isAiFlaggedImport,
 } from "@/lib/businessImport";
 import {
+  enrichBusinessAi,
+  enrichBusinessGoogle,
   listBusinesses,
   listCategories,
   normalizeOrgNumber,
@@ -64,6 +68,7 @@ type ImportedCompany = {
   description?: string;
   source: BusinessSource;
   importMetadata?: BusinessImportMetadata | null;
+  googlePlaceId?: string | null;
   createdAt?: string;
   updatedAt?: string;
   importedAt?: string;
@@ -142,6 +147,7 @@ export default function AdminImportedBusinesses() {
   const [sortBy, setSortBy] = useState<ImportedBusinessSort>(storedFilters.sortBy);
   const [qualityFilter, setQualityFilter] = useState<QualityFilter>(storedFilters.qualityFilter);
   const [savingOrgNrId, setSavingOrgNrId] = useState<string | null>(null);
+  const [enriching, setEnriching] = useState<{ id: string; kind: "google" | "ai" } | null>(null);
   const [dialogState, setDialogState] = useState<{ company: ImportedCompany; action: ActionType } | null>(null);
   const [detailTarget, setDetailTarget] = useState<ImportedCompany | null>(null);
 
@@ -176,6 +182,7 @@ export default function AdminImportedBusinesses() {
           description: business.description,
           source: business.source ?? "IMPORTED",
           importMetadata: business.importMetadata,
+          googlePlaceId: business.googlePlaceId,
           createdAt: business.createdAt,
           updatedAt: business.updatedAt,
           importedAt:
@@ -362,6 +369,59 @@ export default function AdminImportedBusinesses() {
     }
   };
 
+  const applyEnrichedBusiness = (business: Business) => {
+    setCompanies((prev) =>
+      prev.map((item) =>
+        item.id === business.id
+          ? {
+              ...item,
+              name: business.name,
+              address: business.address,
+              city: business.city,
+              description: business.description,
+              importMetadata: business.importMetadata,
+              googlePlaceId: business.googlePlaceId,
+              orgNr: business.orgNr ?? item.orgNr,
+              cfarNr: business.cfarNr ?? item.cfarNr,
+              imageUrl:
+                business.imageUrl?.trim() ||
+                business.imageAsset?.publicUrl?.trim() ||
+                item.imageUrl,
+            }
+          : item,
+      ),
+    );
+  };
+
+  const handleForceEnrich = async (company: ImportedCompany, kind: "google" | "ai") => {
+    setEnriching({ id: company.id, kind });
+    try {
+      const result =
+        kind === "google" ? await enrichBusinessGoogle(company.id) : await enrichBusinessAi(company.id);
+      if (result.business) applyEnrichedBusiness(result.business);
+      if (result.skipped) {
+        toast.message(
+          kind === "google" ? "Google är redan kört för det här företaget." : "AI är redan kört för det här företaget.",
+        );
+        return;
+      }
+      if (kind === "google" && result.googleResult && result.googleResult !== "matched") {
+        toast.error(
+          result.googleResult === "below-threshold" || result.googleResult === "no-results"
+            ? "Google hittade ingen tillräckligt bra träff."
+            : "Google-berikning misslyckades.",
+        );
+        return;
+      }
+      toast.success(kind === "google" ? "Google-berikning klar." : "AI-berikning klar.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Kunde inte köra berikning.";
+      toast.error(message);
+    } finally {
+      setEnriching(null);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -505,6 +565,36 @@ export default function AdminImportedBusinesses() {
                         ) : null}
                         <CategoryBadges names={company.displayCategoryNames} />
                         <BusinessImportBadges business={company} />
+                        {!hasGooglePlacesEnrichment(company) ? (
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-800 hover:bg-emerald-500/20 disabled:opacity-50"
+                            disabled={enriching?.id === company.id}
+                            onClick={() => void handleForceEnrich(company, "google")}
+                          >
+                            {enriching?.id === company.id && enriching.kind === "google" ? (
+                              <Loader className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <Globe className="h-3 w-3" />
+                            )}
+                            Google
+                          </button>
+                        ) : null}
+                        {!getAiImportMetadata(company.importMetadata) ? (
+                          <button
+                            type="button"
+                            className="inline-flex items-center gap-1 rounded-full border border-violet-500/40 bg-violet-500/10 px-2 py-0.5 text-[11px] font-medium text-violet-800 hover:bg-violet-500/20 disabled:opacity-50"
+                            disabled={enriching?.id === company.id}
+                            onClick={() => void handleForceEnrich(company, "ai")}
+                          >
+                            {enriching?.id === company.id && enriching.kind === "ai" ? (
+                              <Loader className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <Sparkles className="h-3 w-3" />
+                            )}
+                            AI
+                          </button>
+                        ) : null}
                       </div>
                       <p className="text-sm text-muted-foreground mt-0.5">
                         {[company.address, company.city].filter(Boolean).join(", ")}

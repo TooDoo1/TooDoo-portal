@@ -43,6 +43,15 @@ export function getAiImportMetadata(
   return ai;
 }
 
+export function hasGooglePlacesEnrichment(
+  business: Pick<Business, "googlePlaceId" | "importMetadata">,
+): boolean {
+  if (business.googlePlaceId?.trim()) return true;
+  const google = business.importMetadata?.google;
+  if (google && typeof google.placeId === "string" && google.placeId.trim()) return true;
+  return business.importMetadata?.scbImport?.placesEnriched === true;
+}
+
 export function hasScbBulkImport(metadata: BusinessImportMetadata | null | undefined): boolean {
   if (!metadata || typeof metadata !== "object") return false;
   if (metadata.scbImport && typeof metadata.scbImport === "object") return true;
