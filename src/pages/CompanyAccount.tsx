@@ -201,7 +201,7 @@ export default function CompanyAccount() {
       }
 
       const [business, categories] = await Promise.all([
-        getBusinessById(resolvedBusinessId),
+        getBusinessById(resolvedBusinessId, true),
         listCategories(),
       ]);
 
